@@ -52,18 +52,22 @@ void InitFeatureFlags() {
     feature_flags_ |= (cpu_.has(ext) ? emit : 0);   \
   }
 
+#if !defined(XENIA_NO_AVX)
     TEST_EMIT_FEATURE(kX64EmitAVX2, Xbyak::util::Cpu::tAVX2);
     TEST_EMIT_FEATURE(kX64EmitFMA, Xbyak::util::Cpu::tFMA);
+#endif
     TEST_EMIT_FEATURE(kX64EmitLZCNT, Xbyak::util::Cpu::tLZCNT);
     TEST_EMIT_FEATURE(kX64EmitBMI1, Xbyak::util::Cpu::tBMI1);
     TEST_EMIT_FEATURE(kX64EmitBMI2, Xbyak::util::Cpu::tBMI2);
     TEST_EMIT_FEATURE(kX64EmitMovbe, Xbyak::util::Cpu::tMOVBE);
+#if !defined(XENIA_NO_AVX)
     TEST_EMIT_FEATURE(kX64EmitGFNI, Xbyak::util::Cpu::tGFNI);
     TEST_EMIT_FEATURE(kX64EmitAVX512F, Xbyak::util::Cpu::tAVX512F);
     TEST_EMIT_FEATURE(kX64EmitAVX512VL, Xbyak::util::Cpu::tAVX512VL);
     TEST_EMIT_FEATURE(kX64EmitAVX512BW, Xbyak::util::Cpu::tAVX512BW);
     TEST_EMIT_FEATURE(kX64EmitAVX512DQ, Xbyak::util::Cpu::tAVX512DQ);
     TEST_EMIT_FEATURE(kX64EmitAVX512VBMI, Xbyak::util::Cpu::tAVX512VBMI);
+#endif
     TEST_EMIT_FEATURE(kX64EmitPrefetchW, Xbyak::util::Cpu::tPREFETCHW);
 #undef TEST_EMIT_FEATURE
     /*
@@ -87,9 +91,11 @@ void InitFeatureFlags() {
     }
     // todo: although not reported by cpuid, zen 1 and zen+ also have fma4
     if (amd_flags & (1U << 16)) {
+#if !defined(XENIA_NO_AVX)
       if ((cvars::x64_extension_mask & kX64EmitFMA4) == kX64EmitFMA4) {
         feature_flags_ |= kX64EmitFMA4;
       }
+#endif
     }
     if (amd_flags & (1U << 21)) {
       if ((cvars::x64_extension_mask & kX64EmitTBM) == kX64EmitTBM) {
@@ -97,9 +103,11 @@ void InitFeatureFlags() {
       }
     }
     if (amd_flags & (1U << 11)) {
+#if !defined(XENIA_NO_AVX)
       if ((cvars::x64_extension_mask & kX64EmitXOP) == kX64EmitXOP) {
         feature_flags_ |= kX64EmitXOP;
       }
+#endif
     }
     if (cpu_.has(Xbyak::util::Cpu::tAMD)) {
       bool is_zennish = cpu_.displayFamily >= 0x17;
