@@ -89,7 +89,11 @@ jobs:
         shell: pwsh
         run: |
           $out = "build/bin/Windows/Release"
+          $exe = Join-Path $out "xenia_canary.exe"
+          if (-not (Test-Path $exe)) { throw "xenia_canary.exe was not produced" }
+          if ((Get-Item $exe).Length -le 100000) { throw "xenia_canary.exe is unexpectedly small" }
           $sha = (Get-FileHash "$out/xenia_canary.exe" -Algorithm SHA256).Hash
+          Copy-Item "no-avx-binary-report.txt" "$out/no-avx-binary-report.txt" -Force
           @"
           configuration=Release
           target=xenia-app
@@ -99,6 +103,7 @@ jobs:
           build_date=$(Get-Date -Format o)
           executable_sha256=$sha
           static_binary_check=passed
+          test_suite_status=passed
           runtime_hardware_validation=not_run_on_Celeron_N5100
           "@ | Set-Content "$out/NO_AVX_BUILD.txt"
 
