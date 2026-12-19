@@ -71,7 +71,13 @@ jobs:
       - name: Run available tests
         shell: pwsh
         run: |
-          python xenia-build.py test --config=Release --cmake-define XENIA_NO_AVX=ON
+          # The MSVC test targets share a Release.pdb. Keep sccache for the
+          # application build, but bypass it here: concurrent PDB packaging
+          # can fail inside sccache before any test executable is produced.
+          python xenia-build.py test --config=Release `
+            --cmake-define XENIA_NO_AVX=ON `
+            --cmake-define CMAKE_C_COMPILER_LAUNCHER= `
+            --cmake-define CMAKE_CXX_COMPILER_LAUNCHER=
 
       - name: Locate LLVM disassembler
         shell: pwsh
