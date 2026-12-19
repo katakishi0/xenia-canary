@@ -37,6 +37,11 @@ message(STATUS "Target architecture: XE_TARGET_AARCH64=${XE_TARGET_AARCH64} XE_T
 option(XENIA_BUILD_TESTS "Build test suites" OFF)
 option(XENIA_BUILD_MISC "Build misc subprojects (trace viewers, shader compiler, vfs-dump, demos)" OFF)
 option(XENIA_ENABLE_GPU_TRACE "Enable GPU trace capture in Release" OFF)
+option(XENIA_NO_AVX "Build the x86-64 host code without AVX compiler instructions" OFF)
+
+if(XENIA_NO_AVX)
+  add_compile_definitions(XENIA_NO_AVX=1)
+endif()
 
 if(XENIA_ENABLE_GPU_TRACE)
   add_compile_definitions(XE_OPTION_GPU_TRACE=1)
@@ -133,7 +138,7 @@ if(MSVC)
   if(CMAKE_GENERATOR MATCHES "Visual Studio")
     add_compile_options(/MP)  # Multi-processor compilation
   endif()
-  if(XE_TARGET_X86_64)
+  if(XE_TARGET_X86_64 AND NOT XENIA_NO_AVX)
     add_compile_options(/arch:AVX)
   endif()
   add_compile_definitions(
@@ -199,8 +204,10 @@ if(MSVC)
 
 else()
   # GCC/Clang (Linux)
-  if(XE_TARGET_X86_64)
+  if(XE_TARGET_X86_64 AND NOT XENIA_NO_AVX)
     add_compile_options(-mavx)
+  elseif(XE_TARGET_X86_64)
+    add_compile_options(-mno-avx -mno-avx2)
   endif()
 
   # Disable specific warnings for C++

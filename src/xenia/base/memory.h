@@ -710,10 +710,12 @@ XE_MAYBE_UNUSED void Prefetch<PrefetchTag::Level1>(const void* addr) {
 #endif
 #if XE_ARCH_AMD64 == 1
 union alignas(XE_HOST_CACHE_LINE_SIZE) CacheLine {
+#if !defined(XENIA_NO_AVX)
   struct {
     __m256 low32;
     __m256 high32;
   };
+#endif
   struct {
     __m128i xmms[4];
   };
@@ -723,10 +725,14 @@ XE_FORCEINLINE
 static void WriteLineNT(CacheLine* XE_RESTRICT destination,
                         const CacheLine* XE_RESTRICT source) {
   assert_true((reinterpret_cast<uintptr_t>(destination) & 63ULL) == 0);
+#if defined(XENIA_NO_AVX)
+  memcpy(destination, source, XE_HOST_CACHE_LINE_SIZE);
+#else
   __m256 low = _mm256_loadu_ps(&source->floats[0]);
   __m256 high = _mm256_loadu_ps(&source->floats[8]);
   _mm256_stream_ps(&destination->floats[0], low);
   _mm256_stream_ps(&destination->floats[8], high);
+#endif
 }
 
 XE_FORCEINLINE
@@ -748,19 +754,27 @@ XE_FORCEINLINE
 static void ReadLine(CacheLine* XE_RESTRICT destination,
                      const CacheLine* XE_RESTRICT source) {
   assert_true((reinterpret_cast<uintptr_t>(source) & 63ULL) == 0);
+#if defined(XENIA_NO_AVX)
+  memcpy(destination, source, XE_HOST_CACHE_LINE_SIZE);
+#else
   __m256 low = _mm256_loadu_ps(&source->floats[0]);
   __m256 high = _mm256_loadu_ps(&source->floats[8]);
   _mm256_storeu_ps(&destination->floats[0], low);
   _mm256_storeu_ps(&destination->floats[8], high);
+#endif
 }
 XE_FORCEINLINE
 static void WriteLine(CacheLine* XE_RESTRICT destination,
                       const CacheLine* XE_RESTRICT source) {
   assert_true((reinterpret_cast<uintptr_t>(destination) & 63ULL) == 0);
+#if defined(XENIA_NO_AVX)
+  memcpy(destination, source, XE_HOST_CACHE_LINE_SIZE);
+#else
   __m256 low = _mm256_loadu_ps(&source->floats[0]);
   __m256 high = _mm256_loadu_ps(&source->floats[8]);
   _mm256_storeu_ps(&destination->floats[0], low);
   _mm256_storeu_ps(&destination->floats[8], high);
+#endif
 }
 
 XE_FORCEINLINE

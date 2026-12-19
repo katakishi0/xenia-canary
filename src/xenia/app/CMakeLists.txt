@@ -25,7 +25,8 @@ if(WIN32)
     ${PROJECT_SOURCE_DIR}/src/xenia/base/app_win32.manifest
   )
   if(XE_TARGET_X86_64)
-    # main_init_win.cc needs SSE2 only (not AVX)
+    # The entry point runs before runtime feature selection, so keep it on the
+    # conservative SSE2 baseline in every x86-64 configuration.
     set_source_files_properties(
       ${PROJECT_SOURCE_DIR}/src/xenia/base/main_init_win.cc
       PROPERTIES COMPILE_OPTIONS "/arch:SSE2"
@@ -39,7 +40,7 @@ else()
   if(NOT MSVC AND XE_TARGET_X86_64)
     set_source_files_properties(
       ${PROJECT_SOURCE_DIR}/src/xenia/base/main_init_posix.cc
-      PROPERTIES COMPILE_OPTIONS "-msse2;-mno-avx"
+      PROPERTIES COMPILE_OPTIONS "-msse2;-mno-avx;-mno-avx2"
     )
   endif()
 endif()
