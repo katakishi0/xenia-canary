@@ -476,10 +476,10 @@ class X64Emitter : public Xbyak::CodeGenerator {
   XE_NO_AVX_SSE_BINARY(vcmpunordps, cmpunordps, movaps)
   XE_NO_AVX_SSE_BINARY(vcmpeqpd, cmpeqpd, movapd)
   XE_NO_AVX_SSE_BINARY(vcmpunordpd, cmpunordpd, movapd)
-  XE_NO_AVX_SSE_BINARY(vroundps, roundps, movaps)
-  XE_NO_AVX_SSE_BINARY(vroundpd, roundpd, movapd)
-  XE_NO_AVX_SSE_BINARY(vroundss, roundss, movaps)
-  XE_NO_AVX_SSE_BINARY(vroundsd, roundsd, movapd)
+  XE_NO_AVX_SSE_IMMEDIATE(vroundps, roundps, movaps)
+  XE_NO_AVX_SSE_IMMEDIATE(vroundpd, roundpd, movapd)
+  XE_NO_AVX_SSE_IMMEDIATE(vroundss, roundss, movaps)
+  XE_NO_AVX_SSE_IMMEDIATE(vroundsd, roundsd, movapd)
   XE_NO_AVX_SSE_BINARY(vcvtdq2ps, cvtdq2ps, movdqa)
   XE_NO_AVX_SSE_BINARY(vcvtps2dq, cvtps2dq, movaps)
   XE_NO_AVX_SSE_BINARY(vcvtps2pd, cvtps2pd, movaps)
@@ -578,6 +578,7 @@ class X64Emitter : public Xbyak::CodeGenerator {
   void vmovq(const Xmm& dest, const T& src) {
     movq(dest, src);
   }
+  void vmovq(const Xmm& dest, const Xmm& src) { movq(dest, src); }
   template <typename T>
   void vmovq(const T& dest, const Xmm& src) {
     movq(dest, src);
