@@ -460,6 +460,17 @@ class X64Emitter : public Xbyak::CodeGenerator {
   XE_NO_AVX_SSE_BINARY(vcvtss2sd, cvtss2sd, movaps)
   XE_NO_AVX_SSE_BINARY(vcvtsd2ss, cvtsd2ss, movapd)
 
+  void vshufps(const Xmm& dest, const Xmm& src1, const Xmm& src2,
+               uint8_t imm8) {
+    movaps(dest, src1);
+    shufps(dest, src2, imm8);
+  }
+  void vshufpd(const Xmm& dest, const Xmm& src1, const Xmm& src2,
+               uint8_t imm8) {
+    movapd(dest, src1);
+    shufpd(dest, src2, imm8);
+  }
+
 #define XE_NO_AVX_SSE_MOVE(name, legacy)                                     \
   using Xbyak::CodeGenerator::name;                                         \
   template <typename T>                                                      \
