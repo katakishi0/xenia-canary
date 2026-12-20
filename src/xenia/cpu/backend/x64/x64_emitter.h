@@ -362,6 +362,15 @@ class X64Emitter : public Xbyak::CodeGenerator {
     this->legacy(dest, src2);                                                \
   }
 
+#define XE_NO_AVX_SSE_IMMEDIATE(name, legacy, move)                         \
+  using Xbyak::CodeGenerator::name;                                          \
+  template <typename T, typename U>                                          \
+  void name(const Xmm& dest, const T& src1, const U& src2,                  \
+            uint8_t imm8) {                                                   \
+    this->move(dest, src1);                                                    \
+    this->legacy(dest, src2, imm8);                                            \
+  }
+
   XE_NO_AVX_SSE_BINARY(vaddps, addps, movaps)
   XE_NO_AVX_SSE_BINARY(vaddpd, addpd, movapd)
   XE_NO_AVX_SSE_BINARY(vsubps, subps, movaps)
@@ -393,9 +402,9 @@ class X64Emitter : public Xbyak::CodeGenerator {
   XE_NO_AVX_SSE_BINARY(vpsubd, psubd, movdqa)
   XE_NO_AVX_SSE_BINARY(vpsubq, psubq, movdqa)
   XE_NO_AVX_SSE_BINARY(vpshufb, pshufb, movdqa)
-  XE_NO_AVX_SSE_BINARY(vpshufd, pshufd, movdqa)
-  XE_NO_AVX_SSE_BINARY(vpshuflw, pshuflw, movdqa)
-  XE_NO_AVX_SSE_BINARY(vpshufhw, pshufhw, movdqa)
+  XE_NO_AVX_SSE_IMMEDIATE(vpshufd, pshufd, movdqa)
+  XE_NO_AVX_SSE_IMMEDIATE(vpshuflw, pshuflw, movdqa)
+  XE_NO_AVX_SSE_IMMEDIATE(vpshufhw, pshufhw, movdqa)
   XE_NO_AVX_SSE_BINARY(vpslld, pslld, movdqa)
   XE_NO_AVX_SSE_BINARY(vpsrld, psrld, movdqa)
   XE_NO_AVX_SSE_BINARY(vpsrad, psrad, movdqa)
@@ -431,8 +440,8 @@ class X64Emitter : public Xbyak::CodeGenerator {
   XE_NO_AVX_SSE_BINARY(vpmovzxwd, pmovzxwd, movdqa)
   XE_NO_AVX_SSE_BINARY(vpmovzxwq, pmovzxwq, movdqa)
   XE_NO_AVX_SSE_BINARY(vpmovsxdq, pmovsxdq, movdqa)
-  XE_NO_AVX_SSE_BINARY(vshufps, shufps, movaps)
-  XE_NO_AVX_SSE_BINARY(vshufpd, shufpd, movapd)
+  XE_NO_AVX_SSE_IMMEDIATE(vshufps, shufps, movaps)
+  XE_NO_AVX_SSE_IMMEDIATE(vshufpd, shufpd, movapd)
   XE_NO_AVX_SSE_BINARY(vunpcklps, unpcklps, movaps)
   XE_NO_AVX_SSE_BINARY(vunpckhps, unpckhps, movaps)
   XE_NO_AVX_SSE_BINARY(vunpcklpd, unpcklpd, movapd)
@@ -487,12 +496,16 @@ class X64Emitter : public Xbyak::CodeGenerator {
   void vpextrq(const Xbyak::Reg64& dest, const Xmm& src, uint8_t imm8) {
     pextrq(dest, src, imm8);
   }
-  using Xbyak::CodeGenerator::vcvttsd2si;
-  using Xbyak::CodeGenerator::vcvtsd2si;
-  void vcvttsd2si(const Xbyak::Reg32e& dest, const Xmm& src) {
+  void vcvttsd2si(const Xbyak::Reg32& dest, const Xmm& src) {
     cvttsd2si(dest, src);
   }
-  void vcvtsd2si(const Xbyak::Reg32e& dest, const Xmm& src) {
+  void vcvttsd2si(const Xbyak::Reg64& dest, const Xmm& src) {
+    cvttsd2si(dest, src);
+  }
+  void vcvtsd2si(const Xbyak::Reg32& dest, const Xmm& src) {
+    cvtsd2si(dest, src);
+  }
+  void vcvtsd2si(const Xbyak::Reg64& dest, const Xmm& src) {
     cvtsd2si(dest, src);
   }
 
