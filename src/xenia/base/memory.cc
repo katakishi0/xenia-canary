@@ -42,6 +42,7 @@ static void mvdir64b(void* to, const void* from) {
 }
 #define _movdir64b mvdir64b
 #endif
+#if !defined(XENIA_NO_AVX)
 XE_FORCEINLINE
 static void XeCopy16384StreamingAVX(CacheLine* XE_RESTRICT to,
                                     CacheLine* XE_RESTRICT from) {
@@ -75,6 +76,7 @@ static void XeCopy16384StreamingAVX(CacheLine* XE_RESTRICT to,
   }
   XE_MSVC_REORDER_BARRIER();
 }
+#endif  // !XENIA_NO_AVX
 XE_FORCEINLINE
 static void XeCopy16384Movdir64M(CacheLine* XE_RESTRICT to,
                                  CacheLine* XE_RESTRICT from) {
@@ -102,6 +104,7 @@ static void XeCopy16384Movdir64M(CacheLine* XE_RESTRICT to,
 using VastCpyDispatch = void (*)(CacheLine* XE_RESTRICT physaddr,
                                  CacheLine* XE_RESTRICT rdmapping,
                                  uint32_t written_length);
+#if !defined(XENIA_NO_AVX)
 static void vastcpy_impl_avx(CacheLine* XE_RESTRICT physaddr,
                              CacheLine* XE_RESTRICT rdmapping,
                              uint32_t written_length) {
@@ -141,6 +144,7 @@ static void vastcpy_impl_avx(CacheLine* XE_RESTRICT physaddr,
     xe::swcache::WriteLineNT(physaddr + i, &line0);
   }
 }
+#endif  // !XENIA_NO_AVX
 
 static void vastcpy_impl_movdir64m(CacheLine* XE_RESTRICT physaddr,
                                    CacheLine* XE_RESTRICT rdmapping,
@@ -202,8 +206,13 @@ static void first_vastcpy(CacheLine* XE_RESTRICT physaddr,
     XELOGI("Selecting rep movs vastcpy.");
     dispatch_to_use = vastcpy_impl_repmovs;
   } else {
+#if defined(XENIA_NO_AVX)
+    XELOGI("Selecting conservative rep movs vastcpy for No-AVX build.");
+    dispatch_to_use = vastcpy_impl_repmovs;
+#else
     XELOGI("Selecting generic AVX vastcpy.");
     dispatch_to_use = vastcpy_impl_avx;
+#endif
   }
 
   vastcpy_dispatch =
@@ -317,8 +326,18 @@ void copy_and_swap_32_aligned(void* dest_ptr, const void* src_ptr,
   }
 }
 
-// Enable AVX2 for this function even when building with -mavx
-// The function has runtime detection to only use AVX2 on supported CPUs
+// Enable AVX2 for this function even when building with -mavx.
+// The function has runtime detection to only use AVX2 on supported CPUs.
+#if defined(XENIA_NO_AVX)
+void copy_and_swap_32_unaligned(void* dest_ptr, const void* src_ptr,
+                                size_t count) {
+  auto dest = reinterpret_cast<uint32_t*>(dest_ptr);
+  auto src = reinterpret_cast<const uint32_t*>(src_ptr);
+  for (size_t i = 0; i < count; ++i) {
+    dest[i] = byte_swap(src[i]);
+  }
+}
+#else
 #if defined(__GNUC__) || defined(__clang__)
 __attribute__((target("avx2")))
 #endif
@@ -390,6 +409,7 @@ void copy_and_swap_32_unaligned(void* dest_ptr, const void* src_ptr,
     dest[i] = byte_swap(src[i]);
   }
 }
+#endif  // XENIA_NO_AVX
 
 void copy_and_swap_64_aligned(void* dest_ptr, const void* src_ptr,
                               size_t count) {

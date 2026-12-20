@@ -20,12 +20,19 @@ class StartupCpuFeatureCheck {
   StartupCpuFeatureCheck() {
     Xbyak::util::Cpu cpu;
     const char* error_message = nullptr;
+#if !defined(XENIA_NO_AVX)
     if (!cpu.has(Xbyak::util::Cpu::tAVX)) {
       error_message =
           "Your CPU does not support AVX, which is required by Xenia. See "
           "the "
           "FAQ for system requirements at https://xenia.jp";
     }
+#else
+    // Do not execute an AVX-dependent startup gate in the No-AVX build. The
+    // x64 backend still performs its own guarded check until all VEX-emitting
+    // JIT paths have been replaced.
+    (void)cpu;
+#endif
     if (error_message == nullptr) {
       return;
     } else {

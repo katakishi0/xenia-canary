@@ -766,7 +766,9 @@ HostToGuestThunk X64HelperEmitter::EmitHostToGuestThunk() {
   mov(rdi, ptr[rdx + offsetof(ppc::PPCContext, virtual_membase)]);  // membase
   mov(rcx, r8);  // return address
   call(rax);
+#if !defined(XENIA_NO_AVX)
   vzeroupper();
+#endif
   EmitLoadNonvolatileRegs();
 
   code_offsets.epilog = getSize();
@@ -856,7 +858,9 @@ GuestToHostThunk X64HelperEmitter::EmitGuestToHostThunk() {
   code_offsets.prolog_stack_alloc = getSize();
   code_offsets.body = getSize();
   // chrispy: added this for proper vmsum impl, avx2 bitshifts
+#if !defined(XENIA_NO_AVX)
   vzeroupper();
+#endif
   // Save off volatile registers.
   EmitSaveVolatileRegs();
 

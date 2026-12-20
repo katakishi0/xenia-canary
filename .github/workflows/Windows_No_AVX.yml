@@ -1,0 +1,132 @@
+name: Windows x64 No-AVX
+
+on:
+  push:
+    branches: ["canary_experimental", "main", "master"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: no-avx-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and validate Windows x64 No-AVX
+    runs-on: windows-2025-vs2026
+    env:
+      POWERSHELL_TELEMETRY_OPTOUT: 1
+      XENIA_NO_AVX: "1"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          submodules: false
+
+      - name: Cache Vulkan SDK
+        uses: actions/cache@v6
+        with:
+          path: C:\VulkanSDK
+          key: ${{ runner.os }}-vulkan-sdk-${{ hashFiles('**/vulkan-sdk.exe') }}
+          restore-keys: ${{ runner.os }}-vulkan-sdk-
+
+      - name: Install Vulkan SDK with spirv-tools
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "C:\VulkanSDK")) {
+            Invoke-WebRequest -Uri "https://sdk.lunarg.com/sdk/download/latest/windows/vulkan-sdk.exe" -OutFile "vulkan-sdk.exe"
+            Start-Process -FilePath "vulkan-sdk.exe" -ArgumentList "--accept-licenses", "--default-answer", "--confirm-command", "install" -NoNewWindow -Wait
+          }
+          $sdk = Get-ChildItem -Path "C:\VulkanSDK" -Directory | Select-Object -First 1
+          "VULKAN_SDK=$($sdk.FullName)" >> $env:GITHUB_ENV
+          "$($sdk.FullName)\Bin" >> $env:GITHUB_PATH
+
+      - name: Download required submodules
+        shell: pwsh
+        run: |
+          $submodules = (Select-String -CaseSensitive '(?<=path = )(?!third_party\/xbyak_aarch64).+' .gitmodules).Matches.Value
+          git submodule update --init --depth=1 -j $env:NUMBER_OF_PROCESSORS $submodules
+
+      - name: Set up compiler cache
+        uses: hendrikmuhs/ccache-action@v1.2.27
+        with:
+          variant: sccache
+          key: ${{ runner.os }}-msvc-no-avx-${{ hashFiles('CMakeLists.txt', 'CMakePresets.json', 'src/**/CMakeLists.txt') }}
+          max-size: 3G
+          save: ${{ github.event_name == 'push' }}
+
+      - name: Configure and build Release
+        shell: pwsh
+        run: |
+          python xenia-build.py build --config=Release --target=xenia-app `
+            --cmake-define XENIA_NO_AVX=ON `
+            --cmake-define CMAKE_C_COMPILER_LAUNCHER=sccache `
+            --cmake-define CMAKE_CXX_COMPILER_LAUNCHER=sccache
+
+      - name: Run available tests
+        shell: pwsh
+        run: |
+          # The MSVC test targets share a Release.pdb. Keep sccache for the
+          # application build, but bypass it here: concurrent PDB packaging
+          # can fail inside sccache before any test executable is produced.
+          python xenia-build.py test --config=Release `
+            --cmake-define XENIA_NO_AVX=ON `
+            --cmake-define CMAKE_C_COMPILER_LAUNCHER= `
+            --cmake-define CMAKE_CXX_COMPILER_LAUNCHER=
+
+      - name: Locate LLVM disassembler
+        shell: pwsh
+        run: |
+          $llvm = Get-ChildItem -Path "${env:ProgramFiles}\Microsoft Visual Studio", "${env:ProgramFiles(x86)}\Microsoft Visual Studio" -Filter llvm-objdump.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $llvm) { throw "llvm-objdump.exe was not found in the Visual Studio installation" }
+          "LLVM_OBJDUMP=$($llvm.FullName)" >> $env:GITHUB_ENV
+
+      - name: Inspect PE images for AVX/VEX/EVEX
+        shell: pwsh
+        run: |
+          python tools/check_no_avx.py build/bin/Windows/Release --objdump "$env:LLVM_OBJDUMP" | Tee-Object no-avx-binary-report.txt
+
+      - name: Write build metadata and SHA-256
+        shell: pwsh
+        run: |
+          $out = "build/bin/Windows/Release"
+          $exe = Join-Path $out "xenia_canary.exe"
+          if (-not (Test-Path $exe)) { throw "xenia_canary.exe was not produced" }
+          if ((Get-Item $exe).Length -le 100000) { throw "xenia_canary.exe is unexpectedly small" }
+          $sha = (Get-FileHash "$out/xenia_canary.exe" -Algorithm SHA256).Hash
+          Copy-Item "no-avx-binary-report.txt" "$out/no-avx-binary-report.txt" -Force
+          @"
+          configuration=Release
+          target=xenia-app
+          platform=Windows x64
+          no_avx_configuration=XENIA_NO_AVX=ON
+          commit=${{ github.sha }}
+          build_date=$(Get-Date -Format o)
+          executable_sha256=$sha
+          static_binary_check=passed
+          test_suite_status=passed
+          runtime_hardware_validation=not_run_on_Celeron_N5100
+          "@ | Set-Content "$out/NO_AVX_BUILD.txt"
+
+      - name: Package No-AVX artifact
+        shell: pwsh
+        run: |
+          $artifact = "Xenia-No-AVX-Windows-x64.zip"
+          Compress-Archive -Path "build/bin/Windows/Release/*" -DestinationPath $artifact -Force
+          Get-FileHash $artifact -Algorithm SHA256 | Format-List | Out-File "$artifact.sha256.txt"
+
+      - name: Upload No-AVX artifact and reports
+        uses: actions/upload-artifact@v7
+        with:
+          name: Xenia-No-AVX-Windows-x64
+          path: |
+            Xenia-No-AVX-Windows-x64.zip
+            Xenia-No-AVX-Windows-x64.zip.sha256.txt
+            no-avx-binary-report.txt
+          if-no-files-found: error
+          retention-days: 14

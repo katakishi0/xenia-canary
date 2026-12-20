@@ -344,6 +344,323 @@ class X64Emitter : public Xbyak::CodeGenerator {
     return (feature_flags_ & feature_flag) == feature_flag;
   }
 
+#if defined(XENIA_NO_AVX)
+  // Xbyak's v* methods emit VEX even when all operands are XMM registers.
+  // In the No-AVX configuration, keep the normal emitter call sites but
+  // lower the common two- and three-operand XMM forms to destructive SSE.
+  // The three-operand form first copies src1 to dest, preserving VEX's
+  // non-destructive source semantics. YMM and special instructions are not
+  // covered here and must use an explicit fallback before the AVX gate can be
+  // removed from the backend.
+#define XE_NO_AVX_SSE_BINARY(name, legacy, move)                            \
+  using Xbyak::CodeGenerator::name;                                         \
+  template <typename T>                                                      \
+  void name(const Xmm& dest, const T& src) { this->legacy(dest, src); }      \
+  template <typename T, typename U>                                          \
+  void name(const Xmm& dest, const T& src1, const U& src2) {                \
+    this->move(dest, src1);                                                  \
+    this->legacy(dest, src2);                                                \
+  }
+
+#define XE_NO_AVX_SSE_IMMEDIATE(name, legacy, move)                         \
+  using Xbyak::CodeGenerator::name;                                          \
+  template <typename T, typename U>                                          \
+  void name(const Xmm& dest, const T& src1, const U& src2,                  \
+            uint8_t imm8) {                                                   \
+    this->move(dest, src1);                                                    \
+    this->legacy(dest, src2, imm8);                                            \
+  }
+
+  XE_NO_AVX_SSE_BINARY(vaddps, addps, movaps)
+  XE_NO_AVX_SSE_BINARY(vaddpd, addpd, movapd)
+  XE_NO_AVX_SSE_BINARY(vsubps, subps, movaps)
+  XE_NO_AVX_SSE_BINARY(vmulps, mulps, movaps)
+  XE_NO_AVX_SSE_BINARY(vmulpd, mulpd, movapd)
+  XE_NO_AVX_SSE_BINARY(vdivps, divps, movaps)
+  XE_NO_AVX_SSE_BINARY(vaddss, addss, movaps)
+  XE_NO_AVX_SSE_BINARY(vsubss, subss, movaps)
+  XE_NO_AVX_SSE_BINARY(vmulss, mulss, movaps)
+  XE_NO_AVX_SSE_BINARY(vdivss, divss, movaps)
+  XE_NO_AVX_SSE_BINARY(vaddsd, addsd, movapd)
+  XE_NO_AVX_SSE_BINARY(vsubsd, subsd, movapd)
+  XE_NO_AVX_SSE_BINARY(vmulsd, mulsd, movapd)
+  XE_NO_AVX_SSE_BINARY(vdivsd, divsd, movapd)
+  XE_NO_AVX_SSE_BINARY(vandps, andps, movaps)
+  XE_NO_AVX_SSE_BINARY(vorps, orps, movaps)
+  XE_NO_AVX_SSE_BINARY(vxorps, xorps, movaps)
+  XE_NO_AVX_SSE_BINARY(vandpd, andpd, movapd)
+  XE_NO_AVX_SSE_BINARY(vorpd, orpd, movapd)
+  XE_NO_AVX_SSE_BINARY(vxorpd, xorpd, movapd)
+  XE_NO_AVX_SSE_BINARY(vpand, pand, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpandn, pandn, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpor, por, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpxor, pxor, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpaddb, paddb, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpaddd, paddd, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpaddq, paddq, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpsubb, psubb, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpsubd, psubd, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpsubq, psubq, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpshufb, pshufb, movdqa)
+  XE_NO_AVX_SSE_IMMEDIATE(vpshufd, pshufd, movdqa)
+  XE_NO_AVX_SSE_IMMEDIATE(vpshuflw, pshuflw, movdqa)
+  XE_NO_AVX_SSE_IMMEDIATE(vpshufhw, pshufhw, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpslld, pslld, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpsrld, psrld, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpsrad, psrad, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpsllw, psllw, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpsrlw, psrlw, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpsraw, psraw, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpsllq, psllq, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpsrlq, psrlq, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpslldq, pslldq, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpsrldq, psrldq, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpaddw, paddw, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpaddusw, paddusw, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpsubw, psubw, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpsubusw, psubusw, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpminsd, pminsd, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpmaxsd, pmaxsd, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpminud, pminud, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpmaxud, pmaxud, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpminub, pminub, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpmaxub, pmaxub, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpminuw, pminuw, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpmaxuw, pmaxuw, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpackssdw, packssdw, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpackusdw, packusdw, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpackuswb, packuswb, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpacksswb, packsswb, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpmovzxbd, pmovzxbd, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpmovzxbw, pmovzxbw, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpmovsxbw, pmovsxbw, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpmovsxbd, pmovsxbd, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpmovsxwd, pmovsxwd, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpmovzxdq, pmovzxdq, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpmovzxwd, pmovzxwd, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpmovzxwq, pmovzxwq, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpmovsxdq, pmovsxdq, movdqa)
+  XE_NO_AVX_SSE_IMMEDIATE(vshufps, shufps, movaps)
+  XE_NO_AVX_SSE_IMMEDIATE(vshufpd, shufpd, movapd)
+  XE_NO_AVX_SSE_BINARY(vunpcklps, unpcklps, movaps)
+  XE_NO_AVX_SSE_BINARY(vunpckhps, unpckhps, movaps)
+  XE_NO_AVX_SSE_BINARY(vunpcklpd, unpcklpd, movapd)
+  XE_NO_AVX_SSE_BINARY(vunpckhpd, unpckhpd, movapd)
+  XE_NO_AVX_SSE_BINARY(vpunpcklbw, punpcklbw, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpunpcklwd, punpcklwd, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpunpckldq, punpckldq, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpunpcklqdq, punpcklqdq, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpunpckhbw, punpckhbw, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpunpckhwd, punpckhwd, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpunpckhdq, punpckhdq, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpunpckhqdq, punpckhqdq, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpsignb, psignb, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpsignw, psignw, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpsignd, psignd, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpavgb, pavgb, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpavgw, pavgw, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpxord, pxor, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpcmpeqb, pcmpeqb, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpcmpeqw, pcmpeqw, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpcmpeqd, pcmpeqd, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpcmpgtb, pcmpgtb, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpcmpgtw, pcmpgtw, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpcmpgtd, pcmpgtd, movdqa)
+  XE_NO_AVX_SSE_BINARY(vmaxps, maxps, movaps)
+  XE_NO_AVX_SSE_BINARY(vminps, minps, movaps)
+  XE_NO_AVX_SSE_BINARY(vmaxss, maxss, movaps)
+  XE_NO_AVX_SSE_BINARY(vminss, minss, movaps)
+  XE_NO_AVX_SSE_BINARY(vmaxsd, maxsd, movapd)
+  XE_NO_AVX_SSE_BINARY(vminsd, minsd, movapd)
+  XE_NO_AVX_SSE_BINARY(vcmpeqps, cmpeqps, movaps)
+  XE_NO_AVX_SSE_BINARY(vcmpunordps, cmpunordps, movaps)
+  XE_NO_AVX_SSE_BINARY(vcmpeqpd, cmpeqpd, movapd)
+  XE_NO_AVX_SSE_BINARY(vcmpunordpd, cmpunordpd, movapd)
+  XE_NO_AVX_SSE_IMMEDIATE(vroundps, roundps, movaps)
+  XE_NO_AVX_SSE_IMMEDIATE(vroundpd, roundpd, movapd)
+  XE_NO_AVX_SSE_IMMEDIATE(vroundss, roundss, movaps)
+  XE_NO_AVX_SSE_IMMEDIATE(vroundsd, roundsd, movapd)
+  XE_NO_AVX_SSE_BINARY(vcvtdq2ps, cvtdq2ps, movdqa)
+  XE_NO_AVX_SSE_BINARY(vcvtps2dq, cvtps2dq, movaps)
+  XE_NO_AVX_SSE_BINARY(vcvtps2pd, cvtps2pd, movaps)
+  XE_NO_AVX_SSE_BINARY(vcvtpd2ps, cvtpd2ps, movapd)
+  XE_NO_AVX_SSE_BINARY(vcvtss2sd, cvtss2sd, movaps)
+  XE_NO_AVX_SSE_BINARY(vcvtsd2ss, cvtsd2ss, movapd)
+  XE_NO_AVX_SSE_BINARY(vsqrtss, sqrtss, movaps)
+
+  using Xbyak::CodeGenerator::vpextrd;
+  using Xbyak::CodeGenerator::vpextrq;
+  void vpextrd(const Xbyak::Reg32& dest, const Xmm& src, uint8_t imm8) {
+    pextrd(dest, src, imm8);
+  }
+  void vpextrq(const Xbyak::Reg64& dest, const Xmm& src, uint8_t imm8) {
+    pextrq(dest, src, imm8);
+  }
+  void vcvttsd2si(const Xbyak::Reg32& dest, const Xmm& src) {
+    cvttsd2si(dest, src);
+  }
+  void vcvttsd2si(const Xbyak::Reg64& dest, const Xmm& src) {
+    cvttsd2si(dest, src);
+  }
+  void vcvtsd2si(const Xbyak::Reg32& dest, const Xmm& src) {
+    cvtsd2si(dest, src);
+  }
+  void vcvtsd2si(const Xbyak::Reg64& dest, const Xmm& src) {
+    cvtsd2si(dest, src);
+  }
+
+  using Xbyak::CodeGenerator::vmovmskps;
+  using Xbyak::CodeGenerator::vmovmskpd;
+  using Xbyak::CodeGenerator::vpmovmskb;
+  void vmovmskps(const Xbyak::Reg32& dest, const Xmm& src) {
+    movmskps(dest, src);
+  }
+  void vmovmskpd(const Xbyak::Reg32& dest, const Xmm& src) {
+    movmskpd(dest, src);
+  }
+  void vpmovmskb(const Xbyak::Reg32& dest, const Xmm& src) {
+    pmovmskb(dest, src);
+  }
+
+  using Xbyak::CodeGenerator::vcomiss;
+  using Xbyak::CodeGenerator::vucomiss;
+  using Xbyak::CodeGenerator::vcomisd;
+  using Xbyak::CodeGenerator::vucomisd;
+  template <typename T>
+  void vcomiss(const Xmm& src1, const T& src2) {
+    comiss(src1, src2);
+  }
+  template <typename T>
+  void vucomiss(const Xmm& src1, const T& src2) {
+    ucomiss(src1, src2);
+  }
+  template <typename T>
+  void vcomisd(const Xmm& src1, const T& src2) {
+    comisd(src1, src2);
+  }
+  template <typename T>
+  void vucomisd(const Xmm& src1, const T& src2) {
+    ucomisd(src1, src2);
+  }
+
+  void vshufps(const Xmm& dest, const Xmm& src1, const Xmm& src2,
+               uint8_t imm8) {
+    movaps(dest, src1);
+    shufps(dest, src2, imm8);
+  }
+  void vshufpd(const Xmm& dest, const Xmm& src1, const Xmm& src2,
+               uint8_t imm8) {
+    movapd(dest, src1);
+    shufpd(dest, src2, imm8);
+  }
+
+#define XE_NO_AVX_SSE_MOVE(name, legacy)                                     \
+  using Xbyak::CodeGenerator::name;                                         \
+  template <typename T>                                                      \
+  void name(const Xmm& dest, const T& src) { this->legacy(dest, src); }
+
+  XE_NO_AVX_SSE_MOVE(vmovaps, movaps)
+  XE_NO_AVX_SSE_MOVE(vmovapd, movapd)
+  XE_NO_AVX_SSE_MOVE(vmovups, movups)
+  XE_NO_AVX_SSE_MOVE(vmovupd, movupd)
+  XE_NO_AVX_SSE_MOVE(vmovdqa, movdqa)
+  XE_NO_AVX_SSE_MOVE(vmovdqu, movdqu)
+
+  template <typename T>
+  void vmovd(const Xmm& dest, const T& src) {
+    movd(dest, src);
+  }
+  template <typename T>
+  void vmovd(const T& dest, const Xmm& src) {
+    movd(dest, src);
+  }
+  template <typename T>
+  void vmovq(const Xmm& dest, const T& src) {
+    movq(dest, src);
+  }
+  void vmovq(const Xmm& dest, const Xmm& src) { movq(dest, src); }
+  template <typename T>
+  void vmovq(const T& dest, const Xmm& src) {
+    movq(dest, src);
+  }
+
+  using Xbyak::CodeGenerator::vmovss;
+  template <typename T>
+  void vmovss(const Xmm& dest, const T& src) {
+    movss(dest, src);
+  }
+  template <typename T>
+  void vmovss(const Xmm& dest, const Xmm& src1, const T& src2) {
+    movaps(dest, src1);
+    movss(dest, src2);
+  }
+  using Xbyak::CodeGenerator::vmovsd;
+  template <typename T>
+  void vmovsd(const Xmm& dest, const T& src) {
+    movsd(dest, src);
+  }
+  template <typename T>
+  void vmovsd(const Xmm& dest, const Xmm& src1, const T& src2) {
+    movapd(dest, src1);
+    movsd(dest, src2);
+  }
+
+  template <typename T>
+  Xbyak::Address StashNoAvxOperand(int index, const T& src) {
+    movups(xmm2, src);
+    return StashXmm(index, xmm2);
+  }
+  Xbyak::Address StashNoAvxOperand(int index, const Xmm& src) {
+    return StashXmm(index, src);
+  }
+
+  // SSE4.1 blendv* instructions use XMM0 as an implicit mask. Stash all
+  // operands first so the lowering remains correct when the destination or a
+  // source is itself XMM0.
+  template <typename T, typename U>
+  void vblendvps(const Xmm& dest, const T& src1, const U& src2,
+                 const Xmm& mask) {
+    auto mask_stash = StashXmm(2, mask);
+    auto src1_stash = StashNoAvxOperand(0, src1);
+    auto src2_stash = StashNoAvxOperand(1, src2);
+    movaps(xmm0, mask_stash);
+    if (dest.getIdx() == xmm0.getIdx()) {
+      movaps(xmm1, src1_stash);
+      blendvps(xmm1, src2_stash);
+      movaps(dest, xmm1);
+    } else {
+      movaps(dest, src1_stash);
+      blendvps(dest, src2_stash);
+    }
+  }
+  template <typename T, typename U>
+  void vpblendvb(const Xmm& dest, const T& src1, const U& src2,
+                 const Xmm& mask) {
+    auto mask_stash = StashXmm(2, mask);
+    auto src1_stash = StashNoAvxOperand(0, src1);
+    auto src2_stash = StashNoAvxOperand(1, src2);
+    movaps(xmm0, mask_stash);
+    if (dest.getIdx() == xmm0.getIdx()) {
+      movdqa(xmm1, src1_stash);
+      pblendvb(xmm1, src2_stash);
+      movdqa(dest, xmm1);
+    } else {
+      movdqa(dest, src1_stash);
+      pblendvb(dest, src2_stash);
+    }
+  }
+
+#undef XE_NO_AVX_SSE_MOVE
+
+  void vptest(const Xmm& src1, const Xmm& src2) { ptest(src1, src2); }
+  void vptest(const Xmm& src1, const Xbyak::Address& src2) {
+    ptest(src1, src2);
+  }
+  void vldmxcsr(const Xbyak::Address& src) { ldmxcsr(src); }
+
+#undef XE_NO_AVX_SSE_BINARY
+#endif
+
   // The label stays valid for the whole function, even as more tails are
   // added, and a tail's callback may add tails of its own.
   Xbyak::Label& AddToTail(TailEmitCallback callback, uint32_t alignment = 0);
