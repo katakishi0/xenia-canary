@@ -363,8 +363,10 @@ class X64Emitter : public Xbyak::CodeGenerator {
   }
 
   XE_NO_AVX_SSE_BINARY(vaddps, addps, movaps)
+  XE_NO_AVX_SSE_BINARY(vaddpd, addpd, movapd)
   XE_NO_AVX_SSE_BINARY(vsubps, subps, movaps)
   XE_NO_AVX_SSE_BINARY(vmulps, mulps, movaps)
+  XE_NO_AVX_SSE_BINARY(vmulpd, mulpd, movapd)
   XE_NO_AVX_SSE_BINARY(vdivps, divps, movaps)
   XE_NO_AVX_SSE_BINARY(vaddss, addss, movaps)
   XE_NO_AVX_SSE_BINARY(vsubss, subss, movaps)
@@ -435,6 +437,20 @@ class X64Emitter : public Xbyak::CodeGenerator {
   XE_NO_AVX_SSE_BINARY(vunpckhps, unpckhps, movaps)
   XE_NO_AVX_SSE_BINARY(vunpcklpd, unpcklpd, movapd)
   XE_NO_AVX_SSE_BINARY(vunpckhpd, unpckhpd, movapd)
+  XE_NO_AVX_SSE_BINARY(vpunpcklbw, punpcklbw, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpunpcklwd, punpcklwd, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpunpckldq, punpckldq, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpunpcklqdq, punpcklqdq, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpunpckhbw, punpckhbw, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpunpckhwd, punpckhwd, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpunpckhdq, punpckhdq, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpunpckhqdq, punpckhqdq, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpsignb, psignb, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpsignw, psignw, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpsignd, psignd, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpavgb, pavgb, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpavgw, pavgw, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpxord, pxor, movdqa)
   XE_NO_AVX_SSE_BINARY(vpcmpeqb, pcmpeqb, movdqa)
   XE_NO_AVX_SSE_BINARY(vpcmpeqw, pcmpeqw, movdqa)
   XE_NO_AVX_SSE_BINARY(vpcmpeqd, pcmpeqd, movdqa)
@@ -461,6 +477,24 @@ class X64Emitter : public Xbyak::CodeGenerator {
   XE_NO_AVX_SSE_BINARY(vcvtpd2ps, cvtpd2ps, movapd)
   XE_NO_AVX_SSE_BINARY(vcvtss2sd, cvtss2sd, movaps)
   XE_NO_AVX_SSE_BINARY(vcvtsd2ss, cvtsd2ss, movapd)
+  XE_NO_AVX_SSE_BINARY(vsqrtss, sqrtss, movaps)
+
+  using Xbyak::CodeGenerator::vpextrd;
+  using Xbyak::CodeGenerator::vpextrq;
+  void vpextrd(const Xbyak::Reg32& dest, const Xmm& src, uint8_t imm8) {
+    pextrd(dest, src, imm8);
+  }
+  void vpextrq(const Xbyak::Reg64& dest, const Xmm& src, uint8_t imm8) {
+    pextrq(dest, src, imm8);
+  }
+  using Xbyak::CodeGenerator::vcvttsd2si;
+  using Xbyak::CodeGenerator::vcvtsd2si;
+  void vcvttsd2si(const Xbyak::Reg32e& dest, const Xmm& src) {
+    cvttsd2si(dest, src);
+  }
+  void vcvtsd2si(const Xbyak::Reg32e& dest, const Xmm& src) {
+    cvtsd2si(dest, src);
+  }
 
   using Xbyak::CodeGenerator::vmovmskps;
   using Xbyak::CodeGenerator::vmovmskpd;
