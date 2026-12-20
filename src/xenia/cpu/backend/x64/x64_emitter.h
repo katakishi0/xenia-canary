@@ -423,6 +423,58 @@ class X64Emitter : public Xbyak::CodeGenerator {
   XE_NO_AVX_SSE_BINARY(vcmpeqpd, cmpeqpd, movapd)
   XE_NO_AVX_SSE_BINARY(vcmpunordpd, cmpunordpd, movapd)
 
+#define XE_NO_AVX_SSE_MOVE(name, legacy)                                     \
+  using Xbyak::CodeGenerator::name;                                         \
+  template <typename T>                                                      \
+  void name(const Xmm& dest, const T& src) { this->legacy(dest, src); }
+
+  XE_NO_AVX_SSE_MOVE(vmovaps, movaps)
+  XE_NO_AVX_SSE_MOVE(vmovapd, movapd)
+  XE_NO_AVX_SSE_MOVE(vmovups, movups)
+  XE_NO_AVX_SSE_MOVE(vmovupd, movupd)
+  XE_NO_AVX_SSE_MOVE(vmovdqa, movdqa)
+  XE_NO_AVX_SSE_MOVE(vmovdqu, movdqu)
+
+  template <typename T>
+  void vmovd(const Xmm& dest, const T& src) {
+    movd(dest, src);
+  }
+  template <typename T>
+  void vmovd(const T& dest, const Xmm& src) {
+    movd(dest, src);
+  }
+  template <typename T>
+  void vmovq(const Xmm& dest, const T& src) {
+    movq(dest, src);
+  }
+  template <typename T>
+  void vmovq(const T& dest, const Xmm& src) {
+    movq(dest, src);
+  }
+
+  using Xbyak::CodeGenerator::vmovss;
+  template <typename T>
+  void vmovss(const Xmm& dest, const T& src) {
+    movss(dest, src);
+  }
+  template <typename T>
+  void vmovss(const Xmm& dest, const Xmm& src1, const T& src2) {
+    movaps(dest, src1);
+    movss(dest, src2);
+  }
+  using Xbyak::CodeGenerator::vmovsd;
+  template <typename T>
+  void vmovsd(const Xmm& dest, const T& src) {
+    movsd(dest, src);
+  }
+  template <typename T>
+  void vmovsd(const Xmm& dest, const Xmm& src1, const T& src2) {
+    movapd(dest, src1);
+    movsd(dest, src2);
+  }
+
+#undef XE_NO_AVX_SSE_MOVE
+
   void vptest(const Xmm& src1, const Xmm& src2) { ptest(src1, src2); }
   void vptest(const Xmm& src1, const Xbyak::Address& src2) {
     ptest(src1, src2);
