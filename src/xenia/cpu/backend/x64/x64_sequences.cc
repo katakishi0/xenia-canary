@@ -3053,6 +3053,35 @@ static void EmitDotProductRoundTowardZero(X64Emitter& e, const EmitArgType& i) {
 
 template <typename EmitArgType>
 static void EmitFastDotProduct3(X64Emitter& e, const EmitArgType& i) {
+#if defined(XENIA_NO_AVX)
+  // The original fast path widens three float lanes into YMM registers. Use
+  // scalar SSE operations instead; this keeps the fast-path approximation but
+  // never allocates or emits a YMM/VEX instruction.
+  e.ChangeMxcsrMode(MXCSRMode::Vmx);
+  bool is_lensqr = i.instr->src1.value == i.instr->src2.value;
+  LoadThreeLanes(e, i.src1, e.xmm3);
+  if (is_lensqr) {
+    e.movaps(e.xmm2, e.xmm3);
+  } else {
+    LoadThreeLanes(e, i.src2, e.xmm2);
+  }
+  auto src2_stash = e.StashXmm(0, e.xmm2);
+  for (uint8_t shuffle : {uint8_t(0x00), uint8_t(0x55), uint8_t(0xAA)}) {
+    e.movaps(e.xmm1, e.xmm3);
+    e.shufps(e.xmm1, e.xmm1, shuffle);
+    e.movaps(e.xmm2, src2_stash);
+    e.shufps(e.xmm2, e.xmm2, shuffle);
+    e.mulss(e.xmm1, e.xmm2);
+    if (shuffle == 0x00) {
+      e.movaps(e.xmm0, e.xmm1);
+    } else {
+      e.addss(e.xmm0, e.xmm1);
+    }
+  }
+  e.cvtss2sd(e.xmm2, e.xmm0);
+  EmitDotProductRoundTowardZero(e, i);
+  return;
+#else
   e.ChangeMxcsrMode(MXCSRMode::Vmx);
   bool is_lensqr = i.instr->src1.value == i.instr->src2.value;
 
@@ -3077,10 +3106,33 @@ static void EmitFastDotProduct3(X64Emitter& e, const EmitArgType& i) {
   e.vaddsd(e.xmm3, e.xmm3, e.xmm2);
   e.vaddsd(e.xmm2, e.xmm3, e.xmm0);
   EmitDotProductRoundTowardZero(e, i);
+#endif
 }
 
 template <typename EmitArgType>
 static void EmitFastDotProduct4(X64Emitter& e, const EmitArgType& i) {
+#if defined(XENIA_NO_AVX)
+  e.ChangeMxcsrMode(MXCSRMode::Vmx);
+  e.movaps(e.xmm3, GetInputRegOrConstant(e, i.src1, e.xmm3));
+  e.movaps(e.xmm2, GetInputRegOrConstant(e, i.src2, e.xmm2));
+  auto src2_stash = e.StashXmm(0, e.xmm2);
+  for (uint8_t shuffle : {uint8_t(0x00), uint8_t(0x55), uint8_t(0xAA),
+                           uint8_t(0xFF)}) {
+    e.movaps(e.xmm1, e.xmm3);
+    e.shufps(e.xmm1, e.xmm1, shuffle);
+    e.movaps(e.xmm2, src2_stash);
+    e.shufps(e.xmm2, e.xmm2, shuffle);
+    e.mulss(e.xmm1, e.xmm2);
+    if (shuffle == 0x00) {
+      e.movaps(e.xmm0, e.xmm1);
+    } else {
+      e.addss(e.xmm0, e.xmm1);
+    }
+  }
+  e.cvtss2sd(e.xmm2, e.xmm0);
+  EmitDotProductRoundTowardZero(e, i);
+  return;
+#else
   e.ChangeMxcsrMode(MXCSRMode::Vmx);
   bool is_lensqr = i.instr->src1.value == i.instr->src2.value;
 
@@ -3114,6 +3166,7 @@ static void EmitFastDotProduct4(X64Emitter& e, const EmitArgType& i) {
   e.vunpckhpd(e.xmm0, e.xmm3, e.xmm3);
   e.vaddsd(e.xmm2, e.xmm3, e.xmm0);
   EmitDotProductRoundTowardZero(e, i);
+#endif
 }
 
 // vmsum3fp128 and vmsum4fp128, bit-exact with the console. Its adder works on
@@ -3289,11 +3342,15 @@ struct DOT_PRODUCT_3_V128
     : Sequence<DOT_PRODUCT_3_V128,
                I<OPCODE_DOT_PRODUCT_3, V128Op, V128Op, V128Op>> {
   static void Emit(X64Emitter& e, const EmitArgType& i) {
+#if defined(XENIA_NO_AVX)
+    EmitFastDotProduct3(e, i);
+#else
     if (cvars::use_fast_dot_product) {
       EmitFastDotProduct3(e, i);
     } else {
       EmitVectorMultiplySum(e, i, 3);
     }
+#endif
   }
 };
 EMITTER_OPCODE_TABLE(OPCODE_DOT_PRODUCT_3, DOT_PRODUCT_3_V128);
@@ -3305,11 +3362,15 @@ struct DOT_PRODUCT_4_V128
     : Sequence<DOT_PRODUCT_4_V128,
                I<OPCODE_DOT_PRODUCT_4, V128Op, V128Op, V128Op>> {
   static void Emit(X64Emitter& e, const EmitArgType& i) {
+#if defined(XENIA_NO_AVX)
+    EmitFastDotProduct4(e, i);
+#else
     if (cvars::use_fast_dot_product) {
       EmitFastDotProduct4(e, i);
     } else {
       EmitVectorMultiplySum(e, i, 4);
     }
+#endif
   }
 };
 EMITTER_OPCODE_TABLE(OPCODE_DOT_PRODUCT_4, DOT_PRODUCT_4_V128);
