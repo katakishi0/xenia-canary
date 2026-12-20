@@ -521,6 +521,51 @@ class X64Emitter : public Xbyak::CodeGenerator {
     movsd(dest, src2);
   }
 
+  template <typename T>
+  Xbyak::Address StashNoAvxOperand(int index, const T& src) {
+    movups(xmm2, src);
+    return StashXmm(index, xmm2);
+  }
+  Xbyak::Address StashNoAvxOperand(int index, const Xmm& src) {
+    return StashXmm(index, src);
+  }
+
+  // SSE4.1 blendv* instructions use XMM0 as an implicit mask. Stash all
+  // operands first so the lowering remains correct when the destination or a
+  // source is itself XMM0.
+  template <typename T, typename U>
+  void vblendvps(const Xmm& dest, const T& src1, const U& src2,
+                 const Xmm& mask) {
+    auto mask_stash = StashXmm(2, mask);
+    auto src1_stash = StashNoAvxOperand(0, src1);
+    auto src2_stash = StashNoAvxOperand(1, src2);
+    movaps(xmm0, mask_stash);
+    if (dest.getIdx() == xmm0.getIdx()) {
+      movaps(xmm1, src1_stash);
+      blendvps(xmm1, src2_stash);
+      movaps(dest, xmm1);
+    } else {
+      movaps(dest, src1_stash);
+      blendvps(dest, src2_stash);
+    }
+  }
+  template <typename T, typename U>
+  void vpblendvb(const Xmm& dest, const T& src1, const U& src2,
+                 const Xmm& mask) {
+    auto mask_stash = StashXmm(2, mask);
+    auto src1_stash = StashNoAvxOperand(0, src1);
+    auto src2_stash = StashNoAvxOperand(1, src2);
+    movaps(xmm0, mask_stash);
+    if (dest.getIdx() == xmm0.getIdx()) {
+      movdqa(xmm1, src1_stash);
+      pblendvb(xmm1, src2_stash);
+      movdqa(dest, xmm1);
+    } else {
+      movdqa(dest, src1_stash);
+      pblendvb(dest, src2_stash);
+    }
+  }
+
 #undef XE_NO_AVX_SSE_MOVE
 
   void vptest(const Xmm& src1, const Xmm& src2) { ptest(src1, src2); }
