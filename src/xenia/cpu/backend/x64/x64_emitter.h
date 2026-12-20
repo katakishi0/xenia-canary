@@ -392,6 +392,8 @@ class X64Emitter : public Xbyak::CodeGenerator {
   XE_NO_AVX_SSE_BINARY(vpsubq, psubq, movdqa)
   XE_NO_AVX_SSE_BINARY(vpshufb, pshufb, movdqa)
   XE_NO_AVX_SSE_BINARY(vpshufd, pshufd, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpshuflw, pshuflw, movdqa)
+  XE_NO_AVX_SSE_BINARY(vpshufhw, pshufhw, movdqa)
   XE_NO_AVX_SSE_BINARY(vpslld, pslld, movdqa)
   XE_NO_AVX_SSE_BINARY(vpsrld, psrld, movdqa)
   XE_NO_AVX_SSE_BINARY(vpsrad, psrad, movdqa)
@@ -459,6 +461,40 @@ class X64Emitter : public Xbyak::CodeGenerator {
   XE_NO_AVX_SSE_BINARY(vcvtpd2ps, cvtpd2ps, movapd)
   XE_NO_AVX_SSE_BINARY(vcvtss2sd, cvtss2sd, movaps)
   XE_NO_AVX_SSE_BINARY(vcvtsd2ss, cvtsd2ss, movapd)
+
+  using Xbyak::CodeGenerator::vmovmskps;
+  using Xbyak::CodeGenerator::vmovmskpd;
+  using Xbyak::CodeGenerator::vpmovmskb;
+  void vmovmskps(const Xbyak::Reg32& dest, const Xmm& src) {
+    movmskps(dest, src);
+  }
+  void vmovmskpd(const Xbyak::Reg32& dest, const Xmm& src) {
+    movmskpd(dest, src);
+  }
+  void vpmovmskb(const Xbyak::Reg32& dest, const Xmm& src) {
+    pmovmskb(dest, src);
+  }
+
+  using Xbyak::CodeGenerator::vcomiss;
+  using Xbyak::CodeGenerator::vucomiss;
+  using Xbyak::CodeGenerator::vcomisd;
+  using Xbyak::CodeGenerator::vucomisd;
+  template <typename T>
+  void vcomiss(const Xmm& src1, const T& src2) {
+    comiss(src1, src2);
+  }
+  template <typename T>
+  void vucomiss(const Xmm& src1, const T& src2) {
+    ucomiss(src1, src2);
+  }
+  template <typename T>
+  void vcomisd(const Xmm& src1, const T& src2) {
+    comisd(src1, src2);
+  }
+  template <typename T>
+  void vucomisd(const Xmm& src1, const T& src2) {
+    ucomisd(src1, src2);
+  }
 
   void vshufps(const Xmm& dest, const Xmm& src1, const Xmm& src2,
                uint8_t imm8) {
